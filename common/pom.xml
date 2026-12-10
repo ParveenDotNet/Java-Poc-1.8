@@ -25,7 +25,7 @@
       <artifactId>junit</artifactId>
     </dependency>
     <dependency>
-      <!-- mocks of the HBase Connection/Table/Admin for the repository tests (last release supporting Java 8) -->
+      <!-- mocks of the HBase Connection/Table/Admin for the repository tests -->
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
       <version>4.11.0</version>

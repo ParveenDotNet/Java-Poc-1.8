@@ -5,12 +5,12 @@ cd /d "%~dp0"
 
 echo [1/6] Checking tools...
 if not defined JAVA_HOME (
-  echo JAVA_HOME is not set. Install JDK 8 ^(Temurin 8^) and set JAVA_HOME to its folder, then run this again.
+  echo JAVA_HOME is not set. Install JDK 17 ^(Temurin 17^) and set JAVA_HOME to its folder, then run this again.
   goto fail
 )
-"%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /c:"1.8." >nul
+"%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /c:"version \"17." >nul
 if errorlevel 1 (
-  echo JAVA_HOME ^(%JAVA_HOME%^) is not JDK 8. This project needs Java 8.
+  echo JAVA_HOME ^(%JAVA_HOME%^) is not JDK 17. This project needs Java 17.
   goto fail
 )
 where mvn >nul 2>nul || ( echo Maven was not found on PATH. Install Maven 3.6+ . & goto fail )

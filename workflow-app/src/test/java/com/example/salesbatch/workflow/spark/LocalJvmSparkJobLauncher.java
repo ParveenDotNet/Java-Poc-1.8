@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -14,6 +15,23 @@ import java.util.List;
  * (see README, "Debug in the IDE"). Set spark.debug.port to open a JDWP port for debugging the Scala code.
  */
 public class LocalJvmSparkJobLauncher extends ProcessSparkJobLauncher {
+
+    /** Spark 3.5 on Java 17 needs these opens (spark-submit adds them itself; a plain JVM does not). */
+    private static final List<String> JAVA17_OPENS = Arrays.asList(
+            "--add-opens=java.base/java.lang=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+            "--add-opens=java.base/java.io=ALL-UNNAMED",
+            "--add-opens=java.base/java.net=ALL-UNNAMED",
+            "--add-opens=java.base/java.nio=ALL-UNNAMED",
+            "--add-opens=java.base/java.util=ALL-UNNAMED",
+            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+            "--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+            "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+            "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED",
+            "--add-opens=java.base/sun.security.action=ALL-UNNAMED",
+            "--add-opens=java.base/sun.util.calendar=ALL-UNNAMED",
+            "-Djdk.reflect.useDirectMethodHandle=false");
 
     private final String classpathFile;
     private final String classesDir;
@@ -46,6 +64,7 @@ public class LocalJvmSparkJobLauncher extends ProcessSparkJobLauncher {
         if (debugPort > 0) {
             cmd.add("-agentlib:jdwp=transport=dt_socket,server=y,suspend=" + (suspend ? "y" : "n") + ",address=" + debugPort);
         }
+        cmd.addAll(JAVA17_OPENS);
         cmd.add("-Dspark.master=local[*]");
         cmd.add("-Dspark.ui.enabled=false");
         cmd.add("-Dspark.driver.host=127.0.0.1");

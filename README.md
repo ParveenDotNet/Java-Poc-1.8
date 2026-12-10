@@ -2,16 +2,16 @@
 
 A sales-batch workflow application. You upload a sales CSV, and the app:
 
-1. loads it into **HBase 1.4**,
-2. runs a **Spark 2.4 (Scala 2.11)** job that aggregates it,
+1. loads it into **HBase 2.x**,
+2. runs a **Spark 3.5 (Scala 2.12)** job that aggregates it,
 3. waits for a **manager approval**,
 4. writes `report-<businessDate>.csv`.
 
 | Layer | Technology |
 |---|---|
-| API and workflow | Java 8, Spring MVC 4.3, Activiti 5.22, embedded Jetty |
-| Batch job | Scala 2.11 on Spark 2.4.8 (target runtime: EMR 5.36) |
-| Storage | HBase 1.4 (runs in Docker) |
+| API and workflow | Java 17, Spring MVC 5.3 (`javax.*`), Activiti 5.22, embedded Jetty 9.4 |
+| Batch job | Scala 2.12 on Spark 3.5.6 (target runtime: EMR 7.x) |
+| Storage | HBase 2.x (runs in Docker; client 2.6) |
 | UI | Angular 20 |
 
 This README gets you from a clean machine to a running, debuggable system in VS Code.
@@ -67,7 +67,7 @@ You need about **6 GB of free RAM**, **10 GB of disk** and internet access for t
 
 | # | Tool | Version | Download | Notes |
 |---|---|---|---|---|
-| 1 | **JDK 8** | Temurin 8 (8u4xx) | https://adoptium.net/temurin/releases/?version=8 | **Must be 8.** Newer JDKs break this dependency set. Choose the `.msi` installer and tick **Set JAVA_HOME variable** and **Add to PATH** |
+| 1 | **JDK 17** | Temurin 17 | https://adoptium.net/temurin/releases/?version=17 | **Must be 17.** The build compiles with `--release 17`. Choose the `.msi` installer and tick **Set JAVA_HOME variable** and **Add to PATH** |
 | 2 | **Apache Maven** | 3.6 or newer (3.9.9 tested) | https://maven.apache.org/download.cgi | Unzip, then add its `bin` folder to `PATH` |
 | 3 | **Node.js** | **20.19 or newer** (24.14 tested) | https://nodejs.org (LTS) | Angular 20 does not work on Node 12 to 18. Check with `node -v` |
 | 4 | **Docker** | Docker Desktop or Rancher Desktop | https://www.docker.com/products/docker-desktop/ | Must be **running**. Allow about 4 GB of memory for it |
@@ -78,7 +78,6 @@ Optional:
 
 | Tool | Why |
 |---|---|
-| **JDK 17** (Temurin 17) | A robust Java runtime for the Scala (Metals) tooling, see 2.3 |
 | **Google Chrome** | Only to run the UI unit tests |
 | **nvm for Windows** (https://github.com/coreybutler/nvm-windows) | To keep several Node versions side by side |
 
@@ -87,15 +86,15 @@ Optional:
 Open a **new** Command Prompt or PowerShell (so it sees the new variables) and check:
 
 ```
-java -version        -> must print  1.8.0_...
-echo %JAVA_HOME%     -> the JDK 8 folder, for example C:\Program Files\Eclipse Adoptium\jdk-8.0.504.1-hotspot
-mvn -v               -> Apache Maven 3.6 or newer (and "Java version: 1.8...")
+java -version        -> must print  17.0...
+echo %JAVA_HOME%     -> the JDK 17 folder, for example C:\Program Files\Eclipse Adoptium\jdk-17.0.x-hotspot
+mvn -v               -> Apache Maven 3.6 or newer (and "Java version: 17...")
 node -v              -> v20.19 or newer
 npm -v
 docker info          -> prints server information (no "cannot connect" error)
 ```
 
-If you have several JDKs, set `JAVA_HOME` to JDK 8 and put `%JAVA_HOME%\bin` first on `PATH`. If you have several Node versions (nvm): `nvm use 24.14.0`. nvm applies only to the current terminal, so do it again in each new one.
+If you have several JDKs, set `JAVA_HOME` to JDK 17 and put `%JAVA_HOME%\bin` first on `PATH`. If you have several Node versions (nvm): `nvm use 24.14.0`. nvm applies only to the current terminal, so do it again in each new one.
 
 ### 2.3 VS Code extensions
 
@@ -117,16 +116,16 @@ code --install-extension angular.ng-template
 code --install-extension ms-azuretools.vscode-docker
 ```
 
-**Metals needs Java 17 or newer to run itself**, while the project needs JDK 8. The two are separate:
+The project and the Metals server both use **JDK 17**:
 
-- `java.configuration.runtimes` in `.vscode/settings.json` points VS Code builds and runs at **JDK 8**.
-- `metals.javaHome` in the same file points the Metals server at a Java **17+**. `setup-local.cmd` fills it in with the runtime bundled in the Red Hat Java extension. If that folder is missing or the extension updates and the folder name changes, install Temurin 17 and set `metals.javaHome` to its folder instead.
+- `java.configuration.runtimes` in `.vscode/settings.json` points VS Code builds and runs at **JDK 17**.
+- `metals.javaHome` in the same file points the Metals server at the same JDK 17. `setup-local.cmd` fills both in from `JAVA_HOME`.
 
 ### 2.4 Other platforms (not tested)
 
 The project code is cross-platform, but the helper scripts and `launch.json` are written for Windows. On macOS or Linux:
 
-- Install the same tools (JDK 8, Maven, Node 20.19+, Docker, VS Code) with your package manager.
+- Install the same tools (JDK 17, Maven, Node 20.19+, Docker, VS Code) with your package manager.
 - Skip `setup-local.cmd` and run its steps by hand (see 3.2).
 - Create `.vscode/settings.json` yourself (see 3.3).
 - `host.docker.internal` must resolve to the host. Docker Desktop does this on macOS; on Linux add `127.0.0.1 host.docker.internal` to `/etc/hosts`.
@@ -151,8 +150,8 @@ It does six things and stops with a clear message if one fails:
 
 | Step | What it does |
 |---|---|
-| 1 | Checks JDK 8, Maven, Node, Docker (and that Docker is running) |
-| 2 | Builds the Docker image `salesbatch-runtime` (Java 8 + Spark 2.4.8; the first build downloads about 230 MB) |
+| 1 | Checks JDK 17, Maven, Node, Docker (and that Docker is running) |
+| 2 | Builds the Docker image `salesbatch-runtime` (Java 17 + Spark 3.5.6; the first build downloads about 400 MB) |
 | 3 | `mvn package` for the Java and Scala code, and writes `target/local-classpath.txt` |
 | 4 | `npm ci` in `ui/` |
 | 5 | Writes `.vscode/settings.json` for your machine (skipped if the file already exists) |
@@ -178,7 +177,7 @@ docker compose -f docker/local/docker-compose.yml up -d
   "java.configuration.updateBuildConfiguration": "automatic",
   "debug.allowBreakpointsEverywhere": true,
   "java.configuration.runtimes": [
-    { "name": "JavaSE-1.8", "path": "C:/Program Files/Eclipse Adoptium/jdk-8.0.504.1-hotspot", "default": true }
+    { "name": "JavaSE-17", "path": "C:/Program Files/Eclipse Adoptium/jdk-17.0.x-hotspot", "default": true }
   ],
   "files.watcherExclude": { "**/target/**": true },
   "metals.javaHome": "C:/Program Files/Eclipse Adoptium/jdk-17.0.x-hotspot"
@@ -195,7 +194,7 @@ docker compose -f docker/local/docker-compose.yml up -d
    node scripts/fix-bloop.js
    ```
 
-   Metals compiles the Java module `common` with a `-release 8` flag that JDK 8 rejects, which breaks the Scala debugger attach. The script removes that dependency (Maven already builds `common`).
+   Metals may compile the Java module `common` with a `-release` flag that the build server rejects, which breaks the Scala debugger attach. The script removes that dependency (Maven already builds `common`).
 4. In VS Code press **Ctrl+Shift+P** and run **Metals: Restart build server**.
 
 Repeat steps 3 and 4 after every re-import of the build.
@@ -418,7 +417,7 @@ Defaults are in `workflow-app/src/main/resources/application.properties`. Overri
 
 The local debug app reads its HBase address from `workflow-app/src/test/resources/hbase-site.xml`. HBase advertises the name `host.docker.internal`, which Docker Desktop and Rancher Desktop add to your hosts file. If it does not resolve, add `127.0.0.1 host.docker.internal` to `C:\Windows\System32\drivers\etc\hosts` (as administrator).
 
-### Running on EMR (emr-5.36 with Spark and HBase)
+### Running on EMR (emr-7.x with Spark and HBase)
 
 ```
 java -Dserver.port=8080 \
@@ -426,7 +425,7 @@ java -Dserver.port=8080 \
      -cp "/etc/hbase/conf:workflow-app.jar" com.example.salesbatch.workflow.WorkflowServer
 ```
 
-Copy both jars to the node first. `/etc/hbase/conf` on the classpath lets the app find ZooKeeper.
+Copy both jars to the node first. EMR 7.x runs Java 17 by default; EMR 5.x/6.x cannot run these jars. `/etc/hbase/conf` on the classpath lets the app find ZooKeeper.
 
 ---
 
@@ -438,7 +437,7 @@ By default Activiti keeps runs in a file database under `./data/activiti` for th
 docker exec postgres psql -U postgres -c "CREATE ROLE salesbatch LOGIN PASSWORD 'salesbatch'" -c "CREATE DATABASE salesbatch_activiti OWNER salesbatch"
 ```
 
-Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)**. It passes `-Duser.timezone=UTC` because Java 8 reports the old zone name `Asia/Calcutta`, which Postgres 17 rejects. Delete the `data` folder to reset the file database.
+Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)**. It passes `-Duser.timezone=UTC` because some JVMs report the old zone name `Asia/Calcutta`, which Postgres 17 rejects. Delete the `data` folder to reset the file database.
 
 ---
 
@@ -448,13 +447,13 @@ Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)*
 |---|---|
 | **500 on CSV upload**, and `ng serve` shows `http proxy error ... ECONNREFUSED` | The Java API is not running on 8081. Start it (4.2) and wait for `Local debug server ...` |
 | `npm ci` fails with `Cannot read property '@angular/common' of undefined` | Node is too old (12 to 18). Install Node 20.19+; with nvm: `nvm use 24.14.0`, then rerun |
-| `JAVA_HOME ... is not JDK 8` | Install Temurin 8, set `JAVA_HOME` to it, open a **new** terminal |
+| `JAVA_HOME ... is not JDK 17` | Install Temurin 17, set `JAVA_HOME` to it, open a **new** terminal |
 | `Could not find or load main class .port=8081` | PowerShell split a `-D` option at the dot. Quote it: `'-Dserver.port=8081'` |
 | `Could not find or load main class ...LocalDebugServer` | `workflow-app\target\test-classes` is missing from the classpath. Run the build (3.2) |
 | `Could not find or load main class RiskCanvas\...` | A `-D` option contained a path with a space and was split. Do not put `${workspaceFolder}` paths in `vmArgs` |
 | `Missing spark-job/target/local-classpath.txt` | Run the `mvn ... dependency:build-classpath` command (3.2) |
 | `TransportTimeoutException` popup | Keep `"console": "internalConsole"` in `launch.json` |
-| `InaccessibleObjectException` or cglib errors at startup | The app is running on Java 9+. Keep `javaExec` and `java.configuration.runtimes` pointing at JDK 8, and start VS Code after setting `JAVA_HOME` |
+| `InaccessibleObjectException` at startup | Java 17 blocks reflective access. Add the `--add-opens` flags from the `test.jvm.opens` property in the root `pom.xml` to `vmArgs` |
 | UI shows another app, or the port is in use | The UI uses port 4300 (`ui/angular.json`) |
 | API fails at startup with an HBase error | HBase is not ready or not running. `docker ps`, wait a minute; ports 2181, 16000, 16020 must be published |
 | Run is `FAILED` with a connection error to `host.docker.internal` | HBase is down, or the name does not resolve. See the hosts-file note in section 9 |
@@ -463,7 +462,7 @@ Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)*
 | Scala breakpoints grey, or `no build target found` in the Metals log | The Metals import has not happened. Do 3.4 |
 | Scala attach fails: `Compilation not successful` or `bad option: '-release'` | `node scripts/fix-bloop.js`, then **Metals: Restart build server** |
 | Scala attach is refused | The Spark JVM exists only while a run is at the Spark step (`RUNNING`). Upload first, then attach |
-| Metals does not start | `metals.javaHome` must point to Java 17+. See 2.3 |
+| Metals does not start | `metals.javaHome` must point to JDK 17. See 2.3 |
 | `FATAL: invalid value for parameter "TimeZone": "Asia/Calcutta"` | Add `-Duser.timezone=UTC` to `vmArgs` |
 | `mvn` fails with a jansi `NoSuchMethodError` | Use `scala-maven-plugin` 4.8.1 or newer (already set in the root `pom.xml`) |
 | Everything breaks after `mvn clean` | Rebuild: the `mvn ... package dependency:build-classpath` command in 3.2 |
@@ -478,7 +477,7 @@ Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)*
 | `spark-job/` | Scala Spark job, built as a fat jar |
 | `workflow-app/` | Spring MVC + Activiti on embedded Jetty: REST API, Swagger UI, process definition. `LocalDebugServer` (in `src/test`) is the entry point used for local debugging |
 | `ui/` | Angular 20 front end (`proxy.conf.json` forwards `/batches` and `/data` to `localhost:8081`) |
-| `docker/` | `Dockerfile` (Java 8 + Spark 2.4.8), and `local/docker-compose.yml` for HBase and the Spark cluster |
+| `docker/` | `Dockerfile` (Java 17 + Spark 3.5.6), and `local/docker-compose.yml` for HBase and the Spark cluster |
 | `sample-data/` | Example CSV files |
 | `scripts/` | `fix-bloop.js`, `write-vscode-settings.ps1` |
 | `.vscode/` | `launch.json`, `extensions.json`, and `settings.json` (machine specific, written by setup) |
@@ -486,8 +485,10 @@ Then use the launch configuration **Debug app (Postgres + Docker Spark cluster)*
 | `setup-local.cmd` | One-time Windows setup |
 | `docs/` | Extra documentation; `README.previous.md` is the earlier README |
 
+The code deliberately stays on the `javax.*` namespace (Spring 5.3, Jetty 9.4, Activiti 5.22, logback 1.2). Do not move to Spring 6, Jetty 11+ or Jakarta EE without migrating every `javax.servlet`/`javax.sql` import.
+
 Notes:
 
-- The Spark job bundles the HBase client and relocates Guava, because EMR does not put HBase on Spark's classpath. Spark and Hadoop are `provided`.
+- The Spark job bundles the HBase client (HBase 2 ships its own pre-shaded Guava), because EMR does not put HBase on Spark's classpath. Spark and Hadoop are `provided`.
 - Runs are asynchronous. A failing step does not throw; it records the reason and the run ends `FAILED`. The HBase table `batch_audit` keeps each run's status and failure reason.
 - Behaviour on YARN or EMR has not been tested; local runs use `local[*]` or the Docker standalone cluster.

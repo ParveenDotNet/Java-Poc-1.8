@@ -2,6 +2,8 @@ package com.example.salesbatch.workflow.delegate;
 
 import org.activiti.engine.delegate.DelegateExecution;
 import org.activiti.engine.delegate.JavaDelegate;
+import org.activiti.engine.impl.cfg.TransactionState;
+import org.activiti.engine.impl.context.Context;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +31,9 @@ public class SparkJobDelegate implements JavaDelegate {
             RunFailure.mark(repository, execution, "spark", e);
             return;
         }
-        repository.updateAudit(pid, "WAITING_APPROVAL", null);
+        // Only after commit: the approval task becomes visible in the same transaction, and pollers that see
+        // WAITING_APPROVAL must be able to approve straight away.
+        Context.getCommandContext().getTransactionContext().addTransactionListener(TransactionState.COMMITTED,
+                commandContext -> repository.updateAudit(pid, "WAITING_APPROVAL", null));
     }
 }
