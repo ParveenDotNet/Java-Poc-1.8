@@ -41,13 +41,15 @@
     </dependency>
     <dependency>
       <groupId>org.apache.hbase</groupId>
-      <artifactId>hbase-server</artifactId>
+      <!-- TableInputFormat / TableMapReduceUtil live in hbase-mapreduce since HBase 2.0 -->
+      <artifactId>hbase-mapreduce</artifactId>
       <version>${hbase.version}</version>
       <exclusions>
         <exclusion><groupId>org.apache.hadoop</groupId><artifactId>*</artifactId></exclusion>
         <exclusion><groupId>org.mortbay.jetty</groupId><artifactId>*</artifactId></exclusion>
         <exclusion><groupId>org.eclipse.jetty</groupId><artifactId>*</artifactId></exclusion>
-        <exclusion><groupId>tomcat</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>org.apache.tomcat</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>javax.servlet.jsp</groupId><artifactId>*</artifactId></exclusion>
         <exclusion><groupId>org.jruby</groupId><artifactId>*</artifactId></exclusion>
         <exclusion><groupId>jdk.tools</groupId><artifactId>jdk.tools</artifactId></exclusion>
         <exclusion><groupId>org.glassfish.web</groupId><artifactId>*</artifactId></exclusion>
@@ -77,8 +79,10 @@
         </executions>
         <configuration>
           <scalaVersion>${scala.version}</scalaVersion>
+          <!-- Scala 2.12 always emits Java 8 class files (they run on 17); -release 17 compiles against the JDK 17 API -->
           <args>
-            <arg>-target:jvm-1.8</arg>
+            <arg>-release</arg>
+            <arg>${java.version}</arg>
             <arg>-deprecation</arg>
           </args>
         </configuration>

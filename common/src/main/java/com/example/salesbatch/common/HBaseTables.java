@@ -2,11 +2,12 @@ package com.example.salesbatch.common;
 
 import java.io.IOException;
 
-import org.apache.hadoop.hbase.HColumnDescriptor;
-import org.apache.hadoop.hbase.HTableDescriptor;
 import org.apache.hadoop.hbase.TableName;
 import org.apache.hadoop.hbase.client.Admin;
+import org.apache.hadoop.hbase.client.ColumnFamilyDescriptorBuilder;
 import org.apache.hadoop.hbase.client.Connection;
+import org.apache.hadoop.hbase.client.TableDescriptor;
+import org.apache.hadoop.hbase.client.TableDescriptorBuilder;
 import org.apache.hadoop.hbase.util.Bytes;
 
 /** Idempotent creation of the three tables. */
@@ -35,8 +36,9 @@ public final class HBaseTables {
         if (admin.tableExists(tableName)) {
             return;
         }
-        HTableDescriptor descriptor = new HTableDescriptor(tableName);
-        descriptor.addFamily(new HColumnDescriptor(family));
+        TableDescriptor descriptor = TableDescriptorBuilder.newBuilder(tableName)
+                .setColumnFamily(ColumnFamilyDescriptorBuilder.of(family))
+                .build();
         if (splits == null) {
             admin.createTable(descriptor);
         } else {

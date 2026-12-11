@@ -11,10 +11,10 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 
-import org.apache.hadoop.hbase.HTableDescriptor;
 import org.apache.hadoop.hbase.TableName;
 import org.apache.hadoop.hbase.client.Admin;
 import org.apache.hadoop.hbase.client.Connection;
+import org.apache.hadoop.hbase.client.TableDescriptor;
 import org.apache.hadoop.hbase.util.Bytes;
 import org.junit.Before;
 import org.junit.Test;
@@ -35,8 +35,8 @@ public class HBaseTablesTest {
 
         HBaseTables.createIfMissing(connection);
 
-        verify(admin).createTable(any(HTableDescriptor.class), any(byte[][].class)); // sales_raw, pre-split
-        verify(admin, times(2)).createTable(any(HTableDescriptor.class));            // sales_agg and batch_audit
+        verify(admin).createTable(any(TableDescriptor.class), any(byte[][].class)); // sales_raw, pre-split
+        verify(admin, times(2)).createTable(any(TableDescriptor.class));            // sales_agg and batch_audit
         verify(admin).close();
     }
 
@@ -46,8 +46,8 @@ public class HBaseTablesTest {
 
         HBaseTables.createIfMissing(connection);
 
-        verify(admin, never()).createTable(any(HTableDescriptor.class));
-        verify(admin, never()).createTable(any(HTableDescriptor.class), any(byte[][].class));
+        verify(admin, never()).createTable(any(TableDescriptor.class));
+        verify(admin, never()).createTable(any(TableDescriptor.class), any(byte[][].class));
     }
 
     @Test

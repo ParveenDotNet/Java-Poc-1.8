@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.apache.hadoop.hbase.Cell;
-import org.apache.hadoop.hbase.HTableDescriptor;
 import org.apache.hadoop.hbase.KeyValue;
 import org.apache.hadoop.hbase.TableName;
 import org.apache.hadoop.hbase.client.Admin;
@@ -34,6 +33,7 @@ import org.apache.hadoop.hbase.client.Result;
 import org.apache.hadoop.hbase.client.ResultScanner;
 import org.apache.hadoop.hbase.client.Scan;
 import org.apache.hadoop.hbase.client.Table;
+import org.apache.hadoop.hbase.client.TableDescriptor;
 import org.apache.hadoop.hbase.filter.RowFilter;
 import org.apache.hadoop.hbase.util.Bytes;
 import org.junit.Before;
@@ -308,8 +308,8 @@ public class HBaseSalesRepositoryTest {
 
         repo.initSchema();
 
-        verify(admin).createTable(any(HTableDescriptor.class), any(byte[][].class));
-        verify(admin, times(2)).createTable(any(HTableDescriptor.class));
+        verify(admin).createTable(any(TableDescriptor.class), any(byte[][].class));
+        verify(admin, times(2)).createTable(any(TableDescriptor.class));
     }
 
     @Test

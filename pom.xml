@@ -17,25 +17,41 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <java.version>1.8</java.version>
+    <java.version>17</java.version>
+    <maven.compiler.release>${java.version}</maven.compiler.release>
 
-    <!-- Versions pinned to EMR 5.36.x (Spark 2.4.8, HBase 1.4.13, Hadoop 2.10.1, Scala 2.11.12) -->
-    <scala.version>2.11.12</scala.version>
-    <scala.binary.version>2.11</scala.binary.version>
-    <spark.version>2.4.8</spark.version>
-    <hbase.version>1.4.13</hbase.version>
-    <hadoop.version>2.10.1</hadoop.version>
-    <spring.version>4.3.30.RELEASE</spring.version>
+    <!-- Versions aligned with EMR 7.12.x (Spark 3.5.6, HBase 2.6.2, Hadoop 3.4.1, Scala 2.12.18, Java 17).
+         Web side stays on the javax.* namespace on purpose: Spring 5.3, Jetty 9.4, Activiti 5.22, logback 1.2. -->
+    <scala.version>2.12.18</scala.version>
+    <scala.binary.version>2.12</scala.binary.version>
+    <spark.version>3.5.6</spark.version>
+    <hbase.version>2.6.2-hadoop3</hbase.version>
+    <hadoop.version>3.4.1</hadoop.version>
+    <spring.version>5.3.39</spring.version>
     <activiti.version>5.22.0</activiti.version>
-    <jackson.version>2.9.10.8</jackson.version>
-    <jetty.version>9.4.44.v20210927</jetty.version>
+    <jackson.version>2.17.2</jackson.version>
+    <jetty.version>9.4.57.v20241219</jetty.version>
     <h2.version>1.4.197</h2.version>
-    <slf4j.version>1.7.30</slf4j.version>
+    <slf4j.version>1.7.36</slf4j.version>
+    <logback.version>1.2.13</logback.version>
     <junit.version>4.13.2</junit.version>
+
+    <!-- Empty default so @{argLine} resolves when JaCoCo is skipped -->
+    <argLine></argLine>
+    <!-- Java 17 module opens needed by Spark/HBase/Netty (same list Spark passes in JavaModuleOptions) -->
+    <test.jvm.opens>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED -Djdk.reflect.useDirectMethodHandle=false</test.jvm.opens>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <!-- activiti-spring 5.22 pulls Spring 4.x transitively; force every Spring jar to one 5.3.x version -->
+      <dependency>
+        <groupId>org.springframework</groupId>
+        <artifactId>spring-framework-bom</artifactId>
+        <version>${spring.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>com.example.salesbatch</groupId>
         <artifactId>common</artifactId>
@@ -75,21 +91,23 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>
-          <version>3.8.1</version>
+          <version>3.13.0</version>
           <configuration>
-            <source>${java.version}</source>
-            <target>${java.version}</target>
+            <release>${java.version}</release>
           </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>2.22.2</version>
+          <version>3.2.5</version>
+          <configuration>
+            <argLine>@{argLine} ${test.jvm.opens}</argLine>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-shade-plugin</artifactId>
-          <version>3.2.4</version>
+          <version>3.6.0</version>
         </plugin>
         <plugin>
           <groupId>net.alchim31.maven</groupId>

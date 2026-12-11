@@ -8,7 +8,7 @@ This is the up-to-date description of the app as it is built now. It replaces th
 - workflow state in H2 (memory or file) or **Postgres**;
 - an optional **Spark standalone cluster in Docker** (1 master, 2 workers) next to the default local Spark;
 - the VS Code debug setup for Java and Scala, and how **Metals and Bloop** make Scala breakpoints work (section 14);
-- how the local setup relates to **EMR 5.36** (section 10, for reference).
+- how the local setup relates to **EMR 7.x** (section 10, for reference).
 
 For how a much larger dataset would be handled, see [Large-App-ARCHITECTURE.md](Large-App-ARCHITECTURE.md). For setup steps, see [README.md](README.md).
 
@@ -34,7 +34,7 @@ flowchart TB
     subgraph HOST["Windows host"]
         BROWSER["Browser<br/>http://localhost:4300"]
         NG["ng serve (Angular 20)<br/>port 4300<br/>dev proxy: /batches and /data"]
-        subgraph VSC["VS Code debugger (JDK 8)"]
+        subgraph VSC["VS Code debugger (JDK 17)"]
             APP["Java app: LocalDebugServer<br/>port 8081<br/>Jetty + Spring MVC + Activiti"]
         end
         CHILD["Spark child JVM<br/>local[*], JDWP port 5006<br/>(mode local-jvm)"]
@@ -43,8 +43,8 @@ flowchart TB
 
     subgraph DOCKER["Docker (Rancher Desktop)"]
         subgraph STACK["docker/local/docker-compose.yml"]
-            HB[("HBase 1.4<br/>ZK 2181, master 16000,<br/>region server 16020, UI 16011")]
-            SM["spark-master<br/>Spark 2.4.8<br/>UI 8090, driver JDWP 5006"]
+            HB[("HBase 2.x<br/>ZK 2181, master 16000,<br/>region server 16020, UI 16011")]
+            SM["spark-master<br/>Spark 3.5.6<br/>UI 8090, driver JDWP 5006"]
             SW1["spark-worker-1<br/>2 cores, 1 GB"]
             SW2["spark-worker-2<br/>2 cores, 1 GB"]
         end
@@ -76,14 +76,14 @@ Besides the IDE setup above, the project can be started with nothing but Docker:
 flowchart LR
     B["Browser<br/>http://localhost:8080"] --> N["ui container<br/>nginx: Angular page<br/>forwards /batches, /data, /docs"]
     N -->|"HTTP"| A["app container<br/>Java app + Spark local[*]<br/>(spark-submit inside the container)"]
-    A -->|"hbase client, name hbase"| H[("hbase container<br/>HBase 1.4 + ZooKeeper")]
+    A -->|"hbase client, name hbase"| H[("hbase container<br/>HBase 2.x + ZooKeeper")]
     A --> R[/"./reports on the host"/]
     A --- V[("volume app-data<br/>workflow state, H2 file")]
 ```
 
 | Quick start | IDE setup (docker/local) |
 |---|---|
-| One command, only Docker needed | JDK 8, Maven, Node, VS Code, Docker |
+| One command, only Docker needed | JDK 17, Maven, Node, VS Code, Docker |
 | Spark `local[*]` inside the app container | Spark `local[*]` child JVM, or the Docker cluster (master and 2 workers) |
 | HBase reachable only inside the compose network (service name `hbase`) | HBase published on the host (advertised as `host.docker.internal`) |
 | Workflow state in an H2 file in a Docker volume | H2 file, or Postgres |
@@ -97,9 +97,9 @@ flowchart LR
         UI["Upload, status polling,<br/>approve, HBase data tables"]
     end
 
-    subgraph APPM["workflow-app (Java 8, one JVM)"]
+    subgraph APPM["workflow-app (Java 17, one JVM)"]
         JET["Jetty 9.4.44"]
-        MVC["Spring MVC 4.3.30<br/>BatchController, DataController<br/>Jackson 2.9.10.8"]
+        MVC["Spring MVC 5.3.39<br/>BatchController, DataController<br/>Jackson 2.17.2"]
         ACT["Activiti 5.22<br/>BPMN engine + job executor<br/>async: ingest, Spark"]
         DEL["Delegates: Ingest, SparkJob,<br/>Publish, Reject<br/>AuditStartListener, RunFailure"]
         LAUNCH["SparkJobLauncher<br/>ProcessSparkJobLauncher (spark-submit)<br/>LocalJvm / DockerCluster (IDE only)"]
@@ -108,14 +108,14 @@ flowchart LR
     end
 
     subgraph COMM["common"]
-        REPO["HBaseSalesRepository<br/>hbase-client 1.4.13<br/>RowKeys, SalesSchema, HBaseTables"]
+        REPO["HBaseSalesRepository<br/>hbase-client 2.6.2<br/>RowKeys, SalesSchema, HBaseTables"]
     end
 
-    subgraph SPM["spark-job (Scala 2.11.12)"]
-        AGG["SalesAggregator<br/>Spark 2.4.8, Hadoop 2.10.1 (provided)<br/>hbase-server 1.4.13 (bundled, Guava relocated)"]
+    subgraph SPM["spark-job (Scala 2.12.18)"]
+        AGG["SalesAggregator<br/>Spark 3.5.6, Hadoop 3.4.1 (provided)<br/>hbase-mapreduce 2.6.2 (bundled)"]
     end
 
-    HB[("HBase 1.4<br/>sales_raw, sales_agg, batch_audit")]
+    HB[("HBase 2.x<br/>sales_raw, sales_agg, batch_audit")]
 
     UI -->|"HTTP"| JET --> MVC
     SWG -.-> JET
@@ -136,20 +136,20 @@ flowchart LR
 |---|---|---|---|
 | Angular | 20 | ui | The browser UI (needs Node 20.19+) |
 | Jetty | 9.4.44 | workflow-app | Embedded web server (no Tomcat or WAR) |
-| Spring MVC | 4.3.30 | workflow-app | REST endpoints, multipart upload |
+| Spring MVC | 5.3.39 (javax) | workflow-app | REST endpoints, multipart upload |
 | Jackson | 2.9.10.8 | workflow-app | JSON for REST |
 | Activiti | 5.22.0 | workflow-app | BPMN workflow, human approval task, background job executor |
 | H2 | 1.4.197 | workflow-app | Default workflow database (memory), or a file in the IDE debug server |
 | PostgreSQL JDBC | 42.7.4 | workflow-app | Optional workflow database |
 | Swagger UI webjar | 3.52.5 | workflow-app | API docs page |
 | logback, slf4j | 1.2.3, 1.7.30 | workflow-app | Logging |
-| hbase-client | 1.4.13 | common | Reads and writes the HBase tables |
-| Spark core | 2.4.8 | spark-job | Aggregation. `provided`: the cluster supplies it |
-| Hadoop client | 2.10.1 | spark-job | `provided` |
-| Scala | 2.11.12 | spark-job | Language of the job. `provided` |
-| hbase-server | 1.4.13 | spark-job | HBase input format for Spark. Bundled in the fat jar, because EMR does not put HBase on Spark's classpath |
-| HBase | 1.4 (container `harisekhon/hbase:1.4`) | external | Storage for rows, aggregates, run status |
-| Spark standalone | 2.4.8 (image `salesbatch-runtime`) | external (Docker) | Optional cluster: 1 master, 2 workers |
+| hbase-client | 2.6.2-hadoop3 | common | Reads and writes the HBase tables |
+| Spark core | 3.5.6 | spark-job | Aggregation. `provided`: the cluster supplies it |
+| Hadoop client | 3.4.1 | spark-job | `provided` |
+| Scala | 2.12.18 | spark-job | Language of the job. `provided` |
+| hbase-mapreduce | 2.6.2-hadoop3 | spark-job | HBase input format for Spark. Bundled in the fat jar, because EMR does not put HBase on Spark's classpath |
+| HBase | 2.1 server (container `harisekhon/hbase:2.1`) | external | Storage for rows, aggregates, run status |
+| Spark standalone | 3.5.6 (image `salesbatch-runtime`) | external (Docker) | Optional cluster: 1 master, 2 workers |
 | PostgreSQL | 17 (existing container) | external (Docker) | Optional workflow database |
 
 ## 4. The workflow (BPMN)
@@ -318,18 +318,18 @@ flowchart LR
 
 ## 10. How the local setup simulates EMR (for reference)
 
-The target platform is **Amazon EMR 5.36**. Nothing here runs on EMR, and the EMR behaviour of this app has **never been tested**. The local Docker setup is a stand-in that matches EMR's software versions and its general shape, so the same code and the same Spark jar can be exercised, but it is not an EMR emulator.
+The target platform is **Amazon EMR 7.x**. Nothing here runs on EMR, and the EMR behaviour of this app has **never been tested**. The local Docker setup is a stand-in that matches EMR's software versions and its general shape, so the same code and the same Spark jar can be exercised, but it is not an EMR emulator.
 
 ### Mapping: EMR piece and its local stand-in
 
 ```mermaid
 flowchart LR
-    subgraph EMR["EMR 5.36 (target)"]
+    subgraph EMR["EMR 7.x (target)"]
         direction TB
         E_MASTER["Master node<br/>runs the Java app and spark-submit<br/>/etc/hbase/conf/hbase-site.xml"]
         E_YARN["YARN ResourceManager<br/>and NodeManagers"]
         E_EXEC["Core / task nodes<br/>Spark executors"]
-        E_HB[("HBase 1.4.13<br/>root dir on HDFS or S3<br/>ZooKeeper on the master")]
+        E_HB[("HBase 2.6.2<br/>root dir on HDFS or S3<br/>ZooKeeper on the master")]
         E_S3[("S3 / EMRFS<br/>input and output files")]
         E_IAM["IAM, VPC, security groups"]
     end
@@ -339,7 +339,7 @@ flowchart LR
         L_APP["Java app in VS Code (host)<br/>+ docker exec spark-submit<br/>hbase-site.xml in test resources"]
         L_SM["Spark standalone master<br/>(container spark-master)"]
         L_SW["Two Spark workers<br/>(containers, 2 cores, 1 GB)"]
-        L_HB[("HBase 1.4 container<br/>local disk, embedded ZooKeeper")]
+        L_HB[("HBase 2.x container<br/>local disk, embedded ZooKeeper")]
         L_FS[("Local disk<br/>temp uploads, reports folder")]
         L_NONE["Not simulated"]
     end
@@ -354,14 +354,14 @@ flowchart LR
 
 | EMR piece | Local stand-in | How faithful |
 |---|---|---|
-| **Software versions**: Spark 2.4.8, HBase 1.4.13, Hadoop 2.10.1, Scala 2.11.12, Java 8 | The same versions in the Maven build and in the HBase and Spark images | **High** for the app and job code. One small difference: the Docker Spark image bundles Hadoop 2.7 libraries, while EMR has Hadoop 2.10 |
+| **Software versions**: Spark 3.5.6, HBase 2.6.2, Hadoop 3.4.1, Scala 2.12.18, Java 17 | The same versions in the Maven build and in the HBase and Spark images | **High** for the app and job code. One small difference: the Docker Spark image bundles the Hadoop 3.3 client libraries that ship with Spark 3.5.6, while EMR 7.x has its own Hadoop 3.x build |
 | **Master node** runs the app and calls `spark-submit` | The app runs in VS Code on your PC and runs `docker exec spark-master spark-submit` | **Medium**: same roles, different place |
 | **YARN** schedules containers on the nodes | A Spark **standalone** master and workers | **Low to medium**: the Spark application code is identical, but the scheduler is different (see below) |
 | **Core and task nodes** run executors | Containers `spark-worker-1` and `spark-worker-2` (2 cores and 1 GB each) | **Medium**: real separate executor processes, but tiny and on one machine |
 | **Deploy mode**: the app defaults to `--master yarn --deploy-mode cluster` (driver on the cluster) | `--deploy-mode client` (driver in the `spark-master` container) | **Different on purpose**: client mode lets `spark-submit` return the job's exit code and lets you attach a debugger to the driver |
 | **HBase** with its data on HDFS or S3, on the cluster, with ZooKeeper | One HBase container, data on the container disk, embedded ZooKeeper | **Low**: same client API and tables, but a single node, no HDFS or S3, no region server distribution, no high availability |
 | **`/etc/hbase/conf/hbase-site.xml`** on the master, passed to Spark with `--files` | `workflow-app/src/test/resources/hbase-site.xml` for the app, and `spark-hbase-site.xml` mounted into the Spark containers | **Medium**: same mechanism, different files |
-| **Spark and Hadoop jars supplied by the cluster; HBase is NOT on Spark's classpath** | `provided` scope plus a **fat jar** that bundles the HBase client (Guava relocated) | **High**: the same jar is what you would copy to EMR |
+| **Spark and Hadoop jars supplied by the cluster; HBase is NOT on Spark's classpath** | `provided` scope plus a **fat jar** that bundles the HBase client (Guava is pre-shaded by HBase 2) | **High**: the same jar is what you would copy to EMR |
 | **S3 / EMRFS** for input and output | Local disk: a temp folder for uploads and the `reports/` folder | **Not simulated** |
 | **IAM, VPC, security groups, Kerberos** | None | **Not simulated** |
 | **EMR Steps, Livy, Zeppelin, Ganglia, CloudWatch** | The Spark master web UI (port 8090) | **Partial**: you can see applications and executors, nothing more |
@@ -369,7 +369,7 @@ flowchart LR
 | **Scale**: many nodes with many cores and gigabytes | Your PC's CPUs and RAM, shared with everything else | **Not comparable** |
 
 ### What the simulation is good for
-- Running the **same Scala job and the same fat jar** as EMR, against a real HBase 1.4 and real Spark 2.4.8.
+- Running the **same Scala job and the same fat jar** as EMR, against a real HBase 2.x and real Spark 3.5.6.
 - Seeing the code and data **cross real process boundaries** (driver to executors), which `local[*]` hides: serialization errors, missing classes in the jar, and configuration that only exists on the driver.
 - Checking that the **launcher contract holds**: `spark-submit` blocks until the job ends, and a non-zero exit code makes the run `FAILED`.
 
@@ -407,7 +407,7 @@ These are JVM options (`-Dname=value`) in the `vmArgs` of the launch configs.
 | `activiti.jdbc.driver` | `org.h2.Driver` | Use `org.postgresql.Driver` for Postgres |
 | `activiti.jdbc.username`, `activiti.jdbc.password` | `sa`, empty | Database credentials |
 | `debug.inmemory` | false | Use in-memory fakes for HBase and Spark (no Docker) |
-| `user.timezone` | JVM default | Set to `UTC` with Postgres: Java 8 reports `Asia/Calcutta`, which Postgres 17 rejects |
+| `user.timezone` | JVM default | Set to `UTC` with Postgres: some JVMs report `Asia/Calcutta`, which Postgres 17 rejects |
 
 ## 12. Ports
 
@@ -425,7 +425,7 @@ These are JVM options (`-Dname=value`) in the `vmArgs` of the launch configs.
 
 ## 13. VS Code debug setup
 
-Defined in [.vscode/launch.json](.vscode/launch.json). All Java configs run on JDK 8 (`javaExec`) with `console: internalConsole`.
+Defined in [.vscode/launch.json](.vscode/launch.json). All Java configs run on JDK 17 (`javaExec`) with `console: internalConsole`.
 
 | Launch config | Spark | Workflow DB | Use |
 |---|---|---|---|
@@ -454,7 +454,7 @@ Metals never compiles anything itself. It asks Bloop, using the Build Server Pro
 
 ```mermaid
 flowchart LR
-    MVN["Maven import<br/>(maven-bloop plugin)"] -->|"writes"| BF[".bloop/*.json<br/>one file per module:<br/>classpath, sources,<br/>Scala 2.11.12, JDK 8, dependencies"]
+    MVN["Maven import<br/>(maven-bloop plugin)"] -->|"writes"| BF[".bloop/*.json<br/>one file per module:<br/>classpath, sources,<br/>Scala 2.12.18, JDK 17, dependencies"]
     FIX["scripts/fix-bloop.js<br/>(workaround)"] -->|"edits"| BF
     BF -->|"read by"| BL["Bloop<br/>build server<br/>(Zinc incremental compiler)"]
     VS["VS Code<br/>+ Metals extension"] <-->|"LSP"| MT["Metals<br/>language server"]
@@ -501,12 +501,12 @@ sequenceDiagram
 
 ### The two JVMs
 
-- **Metals and Bloop** run on the newer Java bundled with the Red Hat Java extension (`metals.javaHome`), because Metals itself needs Java 17 or newer.
-- **The project** is still compiled and run for **JDK 8**: `.bloop/spark-job.json` records the JDK 8 home, and the app and the Spark job run on JDK 8.
+- **Metals and Bloop** run on the JDK set in `metals.javaHome` (JDK 17).
+- **The project** is compiled and run for **JDK 17** as well: `.bloop/spark-job.json` records the JDK 17 home, and the app and the Spark job run on JDK 17. Scala 2.12 still emits Java 8 class files, which run unchanged on JDK 17.
 
 ### The workaround: `scripts/fix-bloop.js`
 
-- **Problem.** Bloop sees `spark-job` depending on the Java module `common`, so it compiles `common` first. That compile is given a `-release 8` flag that JDK 8's `javac` does not have (`bad option: '-release'`). It fails, everything after it is blocked, and the attach reports `Compilation not successful`.
+- **Problem.** Bloop sees `spark-job` depending on the Java module `common`, so it compiles `common` first. That compile can be given a `-release` flag the build server rejects (`bad option: '-release'`). It fails, everything after it is blocked, and the attach reports `Compilation not successful`.
 - **Fix.** The script removes `common` from the dependencies of `spark-job` in `.bloop/`. `common` is already built by Maven and `common/target/classes` is on the `spark-job` classpath, so Bloop now only compiles the Scala code.
 - **A second fix is in the POMs.** HBase pulls in a `jdk.tools` dependency that the Bloop Maven plugin cannot resolve. It is excluded in `common/pom.xml` and `spark-job/pom.xml`. Without that, the Bloop import itself fails.
 - **Re-importing overwrites `.bloop/`**, so rerun the script after every import.
@@ -514,7 +514,7 @@ sequenceDiagram
 ### Behaviours to know
 
 - **Shared output folder.** Bloop writes into the same `spark-job/target/classes` that Maven uses, so the two builds overwrite each other's class files. The Docker cluster mode uses the Maven fat jar, not that folder.
-- **Old Scala version.** Scala 2.11.12 is no longer supported by current Metals. The Metals log says it falls back to an older presentation compiler, so editor features such as completion may be limited. The build itself (Bloop compiling with 2.11.12) works.
+- **Scala version.** Scala 2.12 is supported by current Metals releases, so editor features such as completion work.
 - **Breakpoint limits.** Metals attaches to one JVM. In `local-jvm` mode that JVM runs the driver and the tasks. In `docker-cluster` mode it is only the driver, so code inside Spark tasks (the `map` and `foreachPartition` bodies) does not hit. See section 9.
 
 ### When to redo what
@@ -543,7 +543,7 @@ sequenceDiagram
 
 - **Debug pauses and the job lock.** Activiti locks a background job for 5 minutes by default. Sitting at a breakpoint longer than that may let the engine start the same Ingest or Spark step again.
 - **Breakpoints inside Spark tasks** only work in `local-jvm` mode. In `docker-cluster` mode that code runs on the workers.
-- **Scala breakpoints depend on a workaround.** The Bloop import must be patched with `node scripts/fix-bloop.js` after every re-import (section 14). Scala 2.11.12 is no longer supported by current Metals, so editor features are limited, although the build and the debugger work.
+- **Scala breakpoints depend on a workaround.** The Bloop import must be patched with `node scripts/fix-bloop.js` after every re-import (section 14). Scala 2.12 is supported by current Metals releases.
 - **Fat jar for the cluster.** The cluster runs the packaged jar. After Scala changes run `mvn -pl spark-job -am package -DskipTests`.
 - **The Java app still parses the CSV and writes `sales_raw` itself.** That does not scale to very large files; Spark should read the file directly (see the large-app document).
 - **Reruns of the same business date** have not been verified. Use a new date for each test.
